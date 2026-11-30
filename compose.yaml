@@ -1,0 +1,39 @@
+services:
+  radius:
+    build: .
+    image: local/freeradius-ad:latest
+    container_name: freeradius-ad
+    # RADIUS identifica o AP pelo IP de origem; host network evita NAT.
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    # o container precisa resolver os registros SRV do AD
+    dns:
+      - ${AD_DNS:?defina AD_DNS no .env}
+    dns_search:
+      - ${AD_REALM:?defina AD_REALM no .env}
+    secrets:
+      - radius_secret
+    volumes:
+      - samba-state:/var/lib/samba   # conta de máquina no domínio
+      - certs:/certs
+    healthcheck:
+      test: ["CMD-SHELL", "wbinfo -t >/dev/null && pidof freeradius >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+secrets:
+  radius_secret:
+    file: ./secrets/radius_secret
+
+volumes:
+  samba-state:
+  certs:
