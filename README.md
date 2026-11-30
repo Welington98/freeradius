@@ -5,8 +5,10 @@ Cliente Wi-Fi → AP/controladora → FreeRADIUS (container) → winbind/ntlm_au
 Métodos aceitos: PEAP-MSCHAPv2 e EAP-TTLS/MSCHAPv2.
 
 ## Requisitos
-- Host Linux com **Docker Engine**. Docker Desktop não serve para produção: o `network_mode: host`
+- Host Linux com **Docker Engine** (não rootless). Docker Desktop não serve para produção: o tráfego
   passa pela VM e o RADIUS pode não ver o IP real do AP.
+- Portas publicadas pelo Docker ignoram regras do UFW. Para restringir a origem, use o firewall da
+  rede ou a chain `DOCKER-USER`.
 - IP fixo no host, relógio sincronizado por NTP (diferença menor que 5 min para o DC).
 - Host alcançando o DC (DNS, Kerberos, LDAP, SMB, RPC). Entrada UDP 1812/1813 liberada só para os APs.
 - Portas 1812/1813 livres no host.
@@ -37,8 +39,9 @@ O conteúdo de `secrets/radius_secret` é o *shared secret* a cadastrar nos APs.
     docker compose up -d
     docker compose logs -f
 
-A conta de máquina fica no volume `samba-state`. Não use `docker compose down -v`:
-isso apaga a conta local e a CA.
+A conta de máquina fica em `./data/samba` e os certificados em `./data/certs`.
+O `docker compose down -v` não apaga essas pastas. Não as remova (cuidado com `git clean -x`)
+e faça backup protegido: elas contêm o segredo da conta de máquina e a chave da CA.
 
 ## 4. Testar
     ./test.sh <usuario>      # deve terminar com SUCCESS
@@ -75,8 +78,8 @@ Login: `usuario` ou `DOMINIO\usuario` (o formato `usuario@dominio` não está tr
   (certificado por dispositivo), que não está configurado aqui.
 - O certificado do servidor vale 825 dias. Confira com
   `docker compose exec radius openssl x509 -enddate -noout -in /certs/server.pem`.
-- A CA privada fica em `/certs/ca.key`, no volume. Faça backup protegido dos volumes.
-- Para usar certificado próprio, coloque `ca.pem`, `server.pem` e `server.key` no volume `certs`.
+- A CA privada fica em `data/certs/ca.key`. Faça backup protegido da pasta `data/`.
+- Para usar certificado próprio, coloque `ca.pem`, `server.pem` e `server.key` na pasta `data/certs`.
 - `ntlm auth` afeta o domínio: o DC passa a aceitar MSCHAPv2 de membros que o solicitem.
 - Para redundância, suba um segundo host com outro `NETBIOS_NAME` e a mesma CA e certificado.
 

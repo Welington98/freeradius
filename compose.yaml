@@ -3,8 +3,11 @@ services:
     build: .
     image: local/freeradius-ad:latest
     container_name: freeradius-ad
-    # RADIUS identifica o AP pelo IP de origem; host network evita NAT.
-    network_mode: host
+    # Rede bridge: no Docker Engine em Linux (não rootless) o IP de origem do AP
+    # costuma ser preservado, e é por ele que o FreeRADIUS reconhece o cliente.
+    ports:
+      - "1812:1812/udp"   # autenticação
+      - "1813:1813/udp"   # accounting
     init: true
     restart: unless-stopped
     env_file: .env
@@ -16,8 +19,9 @@ services:
     secrets:
       - radius_secret
     volumes:
-      - samba-state:/var/lib/samba   # conta de máquina no domínio
-      - certs:/certs
+      # pastas no host: não são apagadas por "docker compose down -v"
+      - ./data/samba:/var/lib/samba   # conta de máquina no domínio
+      - ./data/certs:/certs           # CA e certificado do servidor
     healthcheck:
       test: ["CMD-SHELL", "wbinfo -t >/dev/null && pidof freeradius >/dev/null"]
       interval: 30s
@@ -33,7 +37,3 @@ services:
 secrets:
   radius_secret:
     file: ./secrets/radius_secret
-
-volumes:
-  samba-state:
-  certs:

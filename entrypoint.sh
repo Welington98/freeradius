@@ -41,6 +41,10 @@ cat > /etc/samba/smb.conf <<SMB
     disable spoolss = yes
 SMB
 
+# /var/lib/samba é uma pasta do host, que começa vazia
+install -d -m 755 /var/lib/samba
+install -d -m 700 /var/lib/samba/private
+
 # Ingresso no domínio: comando avulso e interativo, a senha não é gravada.
 if [ "${1:-run}" = "join" ]; then
     [ -n "${2:-}" ] || die "uso: join <usuario-admin-do-dominio>"
